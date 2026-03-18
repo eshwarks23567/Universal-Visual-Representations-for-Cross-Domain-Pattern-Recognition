@@ -1,0 +1,66 @@
+[
+  {
+    "name": "simclr_default",
+    "status": "planned",
+    "return_code": null,
+    "command": [
+      "python",
+      "scripts/week2_train_simclr.py",
+      "--config",
+      "configs/base.yaml"
+    ],
+    "notes": "Baseline SimCLR pretraining"
+  },
+  {
+    "name": "dino_default",
+    "status": "planned",
+    "return_code": null,
+    "command": [
+      "python",
+      "scripts/week3_train_dino.py",
+      "--config",
+      "configs/base.yaml"
+    ],
+    "notes": "Main DINO pretraining"
+  },
+  {
+    "name": "probe_simclr",
+    "status": "planned",
+    "return_code": null,
+    "command": [
+      "python",
+      "scripts/week2_linear_probe.py",
+      "--config",
+      "configs/base.yaml",
+      "--checkpoint",
+      "artifacts/checkpoints/week2_simclr_encoder.pt"
+    ],
+    "notes": "Domain probe after SimCLR"
+  },
+  {
+    "name": "week4_transfer_dino",
+    "status": "planned",
+    "return_code": null,
+    "command": [
+      "python",
+      "scripts/week4_cross_domain_transfer.py",
+      "--config",
+      "configs/base.yaml",
+      "--checkpoint",
+      "artifacts/checkpoints/week3_dino_student_encoder.pt"
+    ],
+    "notes": "Transfer matrix using DINO checkpoint"
+  },
+  {
+    "name": "resnet_simclr_variant",
+    "status": "planned",
+    "return_code": null,
+    "command": [
+      "python",
+      "scripts/week2_train_simclr.py",
+      "--config",
+      "configs/base.yaml"
+    ],
+    "notes": "Set model.encoder=resnet50 in config before running"
+  }
+]

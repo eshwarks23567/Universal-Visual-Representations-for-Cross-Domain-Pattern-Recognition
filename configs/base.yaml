@@ -1,0 +1,45 @@
+project:
+  name: universal-visual-representations
+
+paths:
+  artifacts_dir: artifacts
+
+data:
+  image_size: 224
+  sample_limit_per_domain: 5000
+  probe_sample_limit_per_domain: 1000
+  domains:
+    stl10: "data/raw/stl10"
+    eurosat: "data/raw/eurosat"
+    nih_chest_xray: "data/raw/nih-chest-xrays"
+    mvtec_ad: "data/raw/mvtec-ad"
+
+model:
+  encoder: vit_small_patch16_224
+
+train:
+  batch_size: 32
+  num_workers: 4
+  lr: 0.0003
+  weight_decay: 0.04
+  epochs_week2: 10
+  epochs_week3: 10
+
+ssl:
+  simclr:
+    projection_dim: 128
+    temperature: 0.2
+  dino:
+    out_dim: 8192
+    temp_student: 0.1
+    temp_teacher: 0.04
+    teacher_momentum: 0.996
+
+week4:
+  transfer_probe_max_iter: 2000
+
+ablation:
+  include_resnet: true
+
+week6:
+  generate_markdown_report: true
