@@ -19,11 +19,11 @@ model:
 
 train:
   batch_size: 32
-  num_workers: 4
+  num_workers: 0
   lr: 0.0003
   weight_decay: 0.04
-  epochs_week2: 10
-  epochs_week3: 10
+  epochs_week2: 6
+  epochs_week3: 6
 
 ssl:
   simclr:
@@ -37,6 +37,8 @@ ssl:
 
 week4:
   transfer_probe_max_iter: 2000
+  transfer_affinity_k: 25
+  transfer_source_max_per_domain: 1200
 
 ablation:
   include_resnet: true

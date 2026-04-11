@@ -1,13 +1,40 @@
-export default function SectionCard({ title, children, actions }: { title: string; children: React.ReactNode, actions?: React.ReactNode }) {
-    return (
-        <section className="low-fi-card flex flex-col gap-4">
-            <div className="flex justify-between items-center border-b border-[var(--border-color)] pb-3 mb-2">
-                <h2 className="text-xl font-semibold m-0">{title}</h2>
-                {actions && <div className="text-sm">{actions}</div>}
-            </div>
-            <div className="flex-1">
-                {children}
-            </div>
-        </section>
-    );
+import React from 'react';
+
+interface SectionCardProps {
+  id?: string;
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+  noPadding?: boolean;
+}
+
+export default function SectionCard({
+  id,
+  title,
+  description,
+  actions,
+  children,
+  noPadding,
+}: SectionCardProps) {
+  return (
+    <section id={id} className="card transition-base">
+      <div className="card-header">
+        <div style={{ flex: 1 }}>
+          <h2 className="text-h1" style={{ marginBottom: description ? '4px' : 0, letterSpacing: '-0.01em' }}>
+            {title}
+          </h2>
+          {description && (
+            <p className="text-small" style={{ marginTop: '4px', color: '#71717a' }}>
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && <div style={{ marginLeft: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>{actions}</div>}
+      </div>
+      <div style={noPadding ? undefined : { padding: '24px' }}>
+        {children}
+      </div>
+    </section>
+  );
 }

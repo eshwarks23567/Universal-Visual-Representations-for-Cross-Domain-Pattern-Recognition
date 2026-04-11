@@ -33,13 +33,16 @@ def simclr_base_transform(image_size: int = 224) -> Callable:
         [
             transforms.RandomResizedCrop(image_size, scale=(0.2, 1.0)),
             transforms.RandomHorizontalFlip(),
+            transforms.RandomApply([transforms.RandomAutocontrast(p=1.0)], p=0.2),
             transforms.RandomApply(
                 [transforms.ColorJitter(brightness=0.4, contrast=0.4, saturation=0.2, hue=0.1)],
                 p=0.8,
             ),
-            transforms.RandomGrayscale(p=0.2),
+            transforms.RandomGrayscale(p=0.35),
             transforms.GaussianBlur(kernel_size=9, sigma=(0.1, 2.0)),
+            transforms.RandomApply([transforms.RandomAffine(degrees=8, translate=(0.05, 0.05))], p=0.25),
             transforms.ToTensor(),
+            transforms.RandomErasing(p=0.15, scale=(0.02, 0.1), ratio=(0.3, 3.3), value='random'),
             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
         ]
     )
@@ -50,12 +53,15 @@ def dino_transforms(global_size: int = 224, local_size: int = 96, local_crops: i
         [
             transforms.RandomResizedCrop(global_size, scale=(0.4, 1.0)),
             transforms.RandomHorizontalFlip(),
+            transforms.RandomApply([transforms.RandomAutocontrast(p=1.0)], p=0.2),
             transforms.RandomApply(
                 [transforms.ColorJitter(brightness=0.4, contrast=0.4, saturation=0.2, hue=0.1)],
                 p=0.8,
             ),
+            transforms.RandomGrayscale(p=0.30),
             transforms.GaussianBlur(kernel_size=9, sigma=(0.1, 2.0)),
             transforms.ToTensor(),
+            transforms.RandomErasing(p=0.10, scale=(0.02, 0.1), ratio=(0.3, 3.3), value='random'),
             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
         ]
     )
@@ -63,12 +69,15 @@ def dino_transforms(global_size: int = 224, local_size: int = 96, local_crops: i
         [
             transforms.RandomResizedCrop(local_size, scale=(0.05, 0.4)),
             transforms.RandomHorizontalFlip(),
+            transforms.RandomApply([transforms.RandomAutocontrast(p=1.0)], p=0.15),
             transforms.RandomApply(
                 [transforms.ColorJitter(brightness=0.3, contrast=0.3, saturation=0.15, hue=0.05)],
                 p=0.7,
             ),
+            transforms.RandomGrayscale(p=0.25),
             transforms.GaussianBlur(kernel_size=5, sigma=(0.1, 2.0)),
             transforms.ToTensor(),
+            transforms.RandomErasing(p=0.08, scale=(0.02, 0.08), ratio=(0.3, 3.3), value='random'),
             transforms.Normalize(IMAGENET_MEAN, IMAGENET_STD),
         ]
     )

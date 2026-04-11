@@ -1,0 +1,32 @@
+{
+  "total_tests": 8,
+  "total_correct": 8,
+  "per_domain": {
+    "stl10": {
+      "accuracy": 1.0,
+      "avg_confidence": 0.8752273639075281,
+      "samples": 2,
+      "correct": 2
+    },
+    "eurosat": {
+      "accuracy": 1.0,
+      "avg_confidence": 0.9997831755023678,
+      "samples": 2,
+      "correct": 2
+    },
+    "nih_chest_xray": {
+      "accuracy": 1.0,
+      "avg_confidence": 0.9999873417439766,
+      "samples": 2,
+      "correct": 2
+    },
+    "mvtec_ad": {
+      "accuracy": 1.0,
+      "avg_confidence": 0.9727890621696792,
+      "samples": 2,
+      "correct": 2
+    }
+  },
+  "failures": [],
+  "overall_accuracy": 1.0
+}

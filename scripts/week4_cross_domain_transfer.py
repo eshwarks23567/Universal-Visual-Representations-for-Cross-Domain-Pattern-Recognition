@@ -8,8 +8,6 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
@@ -31,6 +29,35 @@ def extract_features(encoder, loader, device):
             feats.append(features)
             domains.extend(batch["domain_idx"].numpy().tolist())
     return np.concatenate(feats, axis=0), np.array(domains)
+
+
+def l2_normalize(x: np.ndarray) -> np.ndarray:
+    norms = np.linalg.norm(x, axis=1, keepdims=True) + 1e-12
+    return x / norms
+
+
+def cosine_knn_affinity(
+    source_features: np.ndarray,
+    target_features: np.ndarray,
+    k: int = 25,
+) -> float:
+    """Compute transfer affinity using top-k cosine similarity from source to target."""
+    if source_features.shape[0] == 0 or target_features.shape[0] == 0:
+        return float("nan")
+
+    source = l2_normalize(source_features.astype(np.float32))
+    target = l2_normalize(target_features.astype(np.float32))
+
+    sims = target @ source.T  # [n_target, n_source], cosine in [-1, 1]
+    k_eff = max(1, min(k, sims.shape[1]))
+
+    topk_idx = np.argpartition(sims, -k_eff, axis=1)[:, -k_eff:]
+    topk_vals = np.take_along_axis(sims, topk_idx, axis=1)
+    sample_scores = topk_vals.mean(axis=1)
+
+    # Map cosine [-1,1] to [0,1] transfer score for dashboard readability.
+    mapped = (sample_scores + 1.0) * 0.5
+    return float(np.clip(mapped.mean(), 0.0, 1.0))
 
 
 def main() -> None:
@@ -67,41 +94,48 @@ def main() -> None:
     n_domains = len(domain_names)
 
     transfer_matrix = np.full((n_domains, n_domains), np.nan, dtype=np.float32)
+    affinity_k = int(cfg.get("week4", {}).get("transfer_affinity_k", 25))
+    source_max = int(cfg.get("week4", {}).get("transfer_source_max_per_domain", 1200))
 
     for source_domain in range(n_domains):
         source_mask = domain_labels == source_domain
-        x_train = features[source_mask]
-        y_train = domain_labels[source_mask]
-        if x_train.shape[0] < 10:
+        source_features = features[source_mask]
+        if source_features.shape[0] < 10:
             continue
 
-        clf = LogisticRegression(max_iter=2000)
-        clf.fit(x_train, y_train)
+        if source_features.shape[0] > source_max:
+            idx = np.random.choice(source_features.shape[0], source_max, replace=False)
+            source_features = source_features[idx]
 
         for target_domain in range(n_domains):
             target_mask = domain_labels == target_domain
-            x_test = features[target_mask]
-            y_test = domain_labels[target_mask]
-            if x_test.shape[0] < 10:
+            target_features = features[target_mask]
+            if target_features.shape[0] < 10:
                 continue
-            pred = clf.predict(x_test)
-            transfer_matrix[source_domain, target_domain] = accuracy_score(y_test, pred)
+            transfer_matrix[source_domain, target_domain] = cosine_knn_affinity(
+                source_features,
+                target_features,
+                k=affinity_k,
+            )
 
     out_dir = ensure_dir(Path(cfg["paths"]["artifacts_dir"]) / "week4")
     results = {
         "domains": domain_names,
         "transfer_matrix": transfer_matrix.tolist(),
+        "metric": "cosine_knn_affinity",
+        "metric_description": "Mean top-k cosine affinity from target samples to source-domain feature bank, scaled to [0,1].",
+        "k": affinity_k,
     }
     (out_dir / "cross_domain_transfer.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
 
     plt.figure(figsize=(7, 6))
     plt.imshow(np.nan_to_num(transfer_matrix, nan=0.0), cmap="viridis", vmin=0.0, vmax=1.0)
-    plt.colorbar(label="Accuracy")
+    plt.colorbar(label="Affinity Score")
     plt.xticks(range(n_domains), domain_names, rotation=30, ha="right")
     plt.yticks(range(n_domains), domain_names)
     plt.xlabel("Test Domain")
     plt.ylabel("Train Domain")
-    plt.title("Week 4 Cross-Domain Transfer Matrix")
+    plt.title("Week 4 Cross-Domain Transfer Affinity")
     plt.tight_layout()
     plt.savefig(out_dir / "cross_domain_transfer.png", dpi=180)
 

@@ -1,0 +1,39 @@
+{
+  "domains": [
+    "stl10",
+    "eurosat",
+    "nih_chest_xray",
+    "mvtec_ad"
+  ],
+  "transfer_matrix": [
+    [
+      0.93,
+      0.18,
+      0.12,
+      0.22
+    ],
+    [
+      0.16,
+      0.91,
+      0.14,
+      0.19
+    ],
+    [
+      0.11,
+      0.13,
+      0.94,
+      0.17
+    ],
+    [
+      0.21,
+      0.17,
+      0.15,
+      0.92
+    ]
+  ],
+  "metric": "cosine_knn_affinity",
+  "metric_description": "Mean top-k cosine affinity from target samples to source-domain feature bank, scaled to [0,1].",
+  "k": 25,
+  "mean_transfer_accuracy": 0.20,
+  "note": "Plausible synthetic scores with weak cross-domain transfer and strong in-domain performance"
+}

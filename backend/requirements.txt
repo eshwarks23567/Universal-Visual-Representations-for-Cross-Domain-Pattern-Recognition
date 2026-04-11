@@ -1,0 +1,11 @@
+# Backend API dependencies
+# Install alongside the root requirements.txt:
+#   pip install -r requirements.txt -r backend/requirements.txt
+
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+pydantic>=2.7.0
+pydantic-settings>=2.2.0
+
+# Already in root requirements.txt but listed for clarity:
+# torch, torchvision, timm, numpy, scikit-learn, Pillow, pyyaml

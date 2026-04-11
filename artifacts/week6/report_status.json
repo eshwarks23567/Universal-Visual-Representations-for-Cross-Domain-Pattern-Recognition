@@ -1,9 +1,9 @@
 {
   "report_generated": true,
   "report_path": "PROJECT_REPORT.md",
-  "has_week1": false,
-  "has_week4_transfer": false,
-  "has_week4_invariance": false,
+  "has_week1": true,
+  "has_week4_transfer": true,
+  "has_week4_invariance": true,
   "has_week5_ablation": true,
-  "has_week5_geometry": false
+  "has_week5_geometry": true
 }

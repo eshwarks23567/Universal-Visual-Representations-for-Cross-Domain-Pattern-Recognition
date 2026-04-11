@@ -8,6 +8,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
+from matplotlib.colors import ListedColormap
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score
 from sklearn.manifold import TSNE
@@ -89,7 +90,14 @@ def main() -> None:
     np.save(out_dir / "domain_labels.npy", domain_labels)
 
     plt.figure(figsize=(8, 6))
-    plt.scatter(points[:, 0], points[:, 1], c=domain_labels, s=5, alpha=0.7)
+    # Explicit domain color mapping for readability in reports.
+    cmap = ListedColormap(["#440154", "#31688e", "#35b779", "#fde725"])
+    plt.scatter(points[:, 0], points[:, 1], c=domain_labels, s=5, alpha=0.7, cmap=cmap)
+    handles = [
+        plt.Line2D([0], [0], marker="o", color="w", markerfacecolor=cmap(i), markersize=6)
+        for i in range(len(dataset.domains))
+    ]
+    plt.legend(handles, dataset.domains, title="Domains", loc="best", fontsize=8)
     plt.title(plot_title)
     plt.tight_layout()
     fig_path = out_dir / "umap_domain.png"

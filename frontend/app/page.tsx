@@ -1,210 +1,434 @@
 import { getAllArtifactData } from '@/lib/data';
+import type { AblationRun, EmbeddingGeometry, Week1DatasetSummary } from '@/lib/data';
 import SectionCard from '@/components/SectionCard';
-import Metric from '@/components/Metric';
+import MetricCard from '@/components/MetricCard';
+import { AvailableBadge } from '@/components/StatusBadge';
+import TransferMatrix from '@/components/charts/TransferMatrix';
+import TransferPlayground from '@/components/TransferPlayground';
 
 export const dynamic = 'force-dynamic';
 
-function StatusBadge({ available }: { available: boolean }) {
-    return (
-        <span className={`inline-block text-xs font-mono px-2 py-0.5 border ${available ? 'border-black dark:border-white bg-[var(--foreground)] text-[var(--background)]' : 'border-[var(--border-color)] text-[var(--muted-text)]'}`}>
-            {available ? 'READY' : 'PENDING'}
-        </span>
-    );
+// ─── Small helpers (server-only) ────────────────────────────────────────────
+
+function EmptyState({ command }: { command?: string }) {
+  return (
+    <div
+      style={{
+        padding: '32px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '10px',
+        border: '1px dashed #e4e4e7',
+        borderRadius: '8px',
+        textAlign: 'center',
+      }}
+    >
+      <p style={{ fontSize: '0.875rem', color: '#71717a', margin: 0 }}>
+        No data yet
+      </p>
+      {command && (
+        <code
+          style={{
+            fontSize: '0.6875rem',
+            color: '#a1a1aa',
+            background: '#f4f4f5',
+            padding: '4px 10px',
+            borderRadius: '4px',
+            fontFamily: 'ui-monospace, monospace',
+          }}
+        >
+          {command}
+        </code>
+      )}
+    </div>
+  );
 }
 
-function JsonDisplay({ data }: { data: unknown }) {
-    if (!data) return <Placeholder text="No data available. Run the corresponding script to generate output." />;
-    return (
-        <pre className="low-fi-code text-xs leading-tight whitespace-pre-wrap break-words">
-            {JSON.stringify(data, null, 2)}
-        </pre>
-    );
+function ImagePanel({ src, alt, command }: { src: string | null; alt: string; command?: string }) {
+  if (!src) return <EmptyState command={command} />;
+  return (
+    <div style={{ borderRadius: '8px', overflow: 'hidden', border: '1px solid #e4e4e7' }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} style={{ display: 'block', width: '100%', height: 'auto' }} />
+    </div>
+  );
 }
 
-function ImageDisplay({ src, alt }: { src: string | null; alt: string }) {
-    if (!src) return <Placeholder text={`Image "${alt}" not generated yet. Run the corresponding script.`} />;
-    return (
-        <div className="mt-4 border border-[var(--border-color)] bg-white">
-            <img src={src} alt={alt} className="max-w-full h-auto object-contain" />
+function DatasetTable({ summary }: { summary: Week1DatasetSummary }) {
+  const domains = Object.entries(summary);
+  const total = domains.reduce((acc, [, v]) => {
+    const count = typeof v === 'number' ? v : (v?.count ?? v?.total ?? 0);
+    return acc + Number(count);
+  }, 0);
+
+  return (
+    <div>
+      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #f0f0f2' }}>
+            {['Domain', 'Images', 'Share'].map((h) => (
+              <th
+                key={h}
+                style={{
+                  textAlign: 'left',
+                  padding: '6px 0',
+                  fontSize: '0.6875rem',
+                  fontWeight: 600,
+                  letterSpacing: '0.06em',
+                  textTransform: 'uppercase',
+                  color: '#a1a1aa',
+                }}
+              >
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {domains.map(([domain, info]) => {
+            const count =
+              typeof info === 'number'
+                ? info
+                : Number(info?.count ?? info?.total ?? 0);
+            const pct = total > 0 ? ((count / total) * 100).toFixed(1) : '0';
+            const barPct = total > 0 ? (count / total) * 100 : 0;
+            return (
+              <tr key={domain} style={{ borderBottom: '1px solid #f9f9fb' }}>
+                <td style={{ padding: '10px 0', fontSize: '0.8125rem', fontWeight: 500, color: '#09090b' }}>
+                  {domain.replace(/_/g, ' ')}
+                </td>
+                <td
+                  style={{
+                    padding: '10px 0',
+                    fontSize: '0.8125rem',
+                    color: '#52525b',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {count.toLocaleString()}
+                </td>
+                <td style={{ padding: '10px 0', width: '40%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div
+                      style={{
+                        flex: 1,
+                        height: 4,
+                        background: '#f4f4f5',
+                        borderRadius: 4,
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${barPct}%`,
+                          background: 'var(--color-accent)',
+                          borderRadius: 4,
+                        }}
+                      />
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        color: '#71717a',
+                        width: '36px',
+                        textAlign: 'right',
+                        flexShrink: 0,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {pct}%
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+        <tfoot>
+          <tr style={{ borderTop: '1px solid #e4e4e7' }}>
+            <td
+              colSpan={2}
+              style={{
+                paddingTop: '8px',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#09090b',
+              }}
+            >
+              Total
+            </td>
+            <td
+              style={{
+                paddingTop: '8px',
+                fontSize: '0.75rem',
+                fontWeight: 600,
+                color: '#09090b',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {total.toLocaleString()}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}
+
+function GeometryMetrics({ geo }: { geo: EmbeddingGeometry }) {
+  const metrics = [
+    { label: 'Embedding Dim', value: geo.embedding_dim?.toLocaleString() ?? '—' },
+    { label: 'Samples', value: geo.n_samples?.toLocaleString() ?? '—' },
+    {
+      label: 'Participation Ratio',
+      value: geo.participation_ratio != null ? geo.participation_ratio.toFixed(1) : '—',
+    },
+    {
+      label: 'Isotropy Ratio',
+      value: geo.isotropy_ratio != null ? geo.isotropy_ratio.toFixed(4) : '—',
+    },
+  ];
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {metrics.map(({ label, value }) => (
+        <div
+          key={label}
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '10px 0',
+            borderBottom: '1px solid #f4f4f5',
+          }}
+        >
+          <span style={{ fontSize: '0.8125rem', color: '#52525b' }}>{label}</span>
+          <span
+            style={{
+              fontSize: '0.9375rem',
+              fontWeight: 700,
+              color: '#09090b',
+              letterSpacing: '-0.02em',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {value}
+          </span>
         </div>
-    );
+      ))}
+
+      {geo.explained_variance_top10 && geo.explained_variance_top10.length > 0 && (
+        <div style={{ marginTop: '4px' }}>
+          <p className="text-h2" style={{ marginBottom: '10px' }}>
+            Top-10 Explained Variance
+          </p>
+          <div style={{ display: 'flex', gap: '3px', alignItems: 'flex-end', height: '48px' }}>
+            {geo.explained_variance_top10.map((v, i) => (
+              <div
+                key={i}
+                title={`PC${i + 1}: ${(v * 100).toFixed(1)}%`}
+                style={{
+                  flex: 1,
+                  background: 'var(--color-accent)',
+                  opacity: 0.2 + 0.8 * (1 - i / 10),
+                  borderRadius: '3px 3px 0 0',
+                  height: `${Math.max(v * 300, 4)}%`,
+                }}
+              />
+            ))}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
+            <span className="text-caption">PC1</span>
+            <span className="text-caption">PC10</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
-function Placeholder({ text }: { text: string }) {
-    return (
-        <div className="text-[var(--muted-text)] text-sm border border-dashed border-[var(--border-color)] p-6 text-center">
-            {text}
-        </div>
-    );
+function AblationTable({ runs }: { runs: AblationRun[] }) {
+  const STATUS_COLOR: Record<string, string> = {
+    planned:   '#a1a1aa',
+    running:   '#2563eb',
+    completed: '#16a34a',
+    done:      '#16a34a',
+    failed:    '#dc2626',
+  };
+
+  return (
+    <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <thead>
+        <tr style={{ borderBottom: '1px solid #f0f0f2' }}>
+          {['Run', 'Status', 'Notes'].map((h) => (
+            <th
+              key={h}
+              style={{
+                textAlign: 'left',
+                padding: '6px 0',
+                fontSize: '0.6875rem',
+                fontWeight: 600,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                color: '#a1a1aa',
+              }}
+            >
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {runs.map((run, i) => {
+          const status = String(run.status ?? 'planned').toLowerCase();
+          const color = STATUS_COLOR[status] ?? '#a1a1aa';
+          return (
+            <tr key={i} style={{ borderBottom: '1px solid #f9f9fb' }}>
+              <td style={{ padding: '10px 0', fontSize: '0.8125rem', fontWeight: 500, color: '#09090b' }}>
+                {run.name ?? `Run ${i + 1}`}
+              </td>
+              <td style={{ padding: '10px 0' }}>
+                <span
+                  style={{
+                    fontSize: '0.6875rem',
+                    fontWeight: 600,
+                    color,
+                    background: `${color}14`,
+                    padding: '2px 7px',
+                    borderRadius: '4px',
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {status}
+                </span>
+              </td>
+              <td style={{ padding: '10px 0', fontSize: '0.75rem', color: '#71717a' }}>
+                {String(run.notes ?? run.metrics ?? '—')}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 }
 
-function PipelineStep({ step, command, status }: { step: string; command: string; status: 'done' | 'pending' }) {
-    return (
-        <div className="flex items-start gap-4 py-3 border-b border-[var(--border-color)] last:border-b-0">
-            <div className="flex-shrink-0 mt-0.5">
-                <StatusBadge available={status === 'done'} />
-            </div>
-            <div className="flex-1 min-w-0">
-                <div className="font-medium text-sm mb-1">{step}</div>
-                <code className="text-xs text-[var(--muted-text)] break-all">{command}</code>
-            </div>
-        </div>
-    );
-}
+// ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function Dashboard() {
-    const data = getAllArtifactData();
+  const data = getAllArtifactData();
 
-    const pipelineSteps = [
-        { step: 'Week 1: Dataset Audit', command: 'python scripts/week1_data_audit.py --config configs/base.yaml', status: data.week1DatasetSummary ? 'done' as const : 'pending' as const },
-        { step: 'Week 2: SimCLR Training', command: 'python scripts/week2_train_simclr.py --config configs/base.yaml', status: 'pending' as const },
-        { step: 'Week 2: Linear Probe', command: 'python scripts/week2_linear_probe.py --config configs/base.yaml --checkpoint artifacts/checkpoints/week2_simclr_encoder.pt', status: 'pending' as const },
-        { step: 'Week 3: DINO Training', command: 'python scripts/week3_train_dino.py --config configs/base.yaml', status: 'pending' as const },
-        { step: 'Week 3: Evaluate Embeddings', command: 'python scripts/evaluate_embeddings.py --config configs/base.yaml --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt', status: data.images.umapDomain ? 'done' as const : 'pending' as const },
-        { step: 'Week 4: Cross-Domain Transfer', command: 'python scripts/week4_cross_domain_transfer.py --config configs/base.yaml --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt', status: data.week4CrossDomainTransfer ? 'done' as const : 'pending' as const },
-        { step: 'Week 4: Invariance Diagnostics', command: 'python scripts/week4_invariance_diagnostics.py --config configs/base.yaml --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt', status: data.week4InvarianceDiagnostics ? 'done' as const : 'pending' as const },
-        { step: 'Week 5: Ablation Runner', command: 'python scripts/week5_ablation_runner.py --config configs/base.yaml', status: data.week5AblationPlanResults ? 'done' as const : 'pending' as const },
-        { step: 'Week 5: Embedding Geometry', command: 'python scripts/week5_embedding_geometry.py --config configs/base.yaml --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt', status: data.week5EmbeddingGeometry ? 'done' as const : 'pending' as const },
-        { step: 'Week 6: Generate Report', command: 'python scripts/week6_generate_report.py --config configs/base.yaml', status: data.report ? 'done' as const : 'pending' as const },
-    ];
+  // Compute total images
+  const totalImages = data.week1DatasetSummary
+    ? Object.values(data.week1DatasetSummary).reduce((acc, v) => {
+        const n = typeof v === 'number' ? v : Number(v?.count ?? v?.total ?? 0);
+        return acc + n;
+      }, 0)
+    : null;
 
-    const completedCount = pipelineSteps.filter(s => s.status === 'done').length;
-    const totalCount = pipelineSteps.length;
+  return (
+    <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
 
-    return (
-        <div className="flex flex-col gap-8">
+      {/* Page title */}
+      <div>
+        <h1 className="text-display" style={{ marginBottom: '4px' }}>
+          Universal Visual Representations
+        </h1>
+        <p className="text-body" style={{ color: '#71717a' }}>
+          Cross-domain self-supervised learning across STL10, EuroSAT, NIH X-ray, and MVTec AD
+        </p>
+      </div>
 
-            {/* Pipeline Progress Overview */}
-            <SectionCard title="Pipeline Status">
-                <div className="flex items-center gap-6 mb-6">
-                    <Metric label="Completed" value={`${completedCount} / ${totalCount}`} />
-                    <div className="flex-1">
-                        <div className="w-full bg-gray-200 dark:bg-gray-800 h-2">
-                            <div
-                                className="bg-[var(--foreground)] h-2 transition-all"
-                                style={{ width: `${(completedCount / totalCount) * 100}%` }}
-                            />
-                        </div>
-                    </div>
-                </div>
-                <div className="flex flex-col">
-                    {pipelineSteps.map((s, i) => (
-                        <PipelineStep key={i} step={s.step} command={s.command} status={s.status} />
-                    ))}
-                </div>
-            </SectionCard>
+      {/* ── Metric strip ─────────────────────────────────────────────────── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
+        <MetricCard
+          label="Domains"
+          value="4"
+          sub="STL10 · EuroSAT · NIH · MVTec"
+        />
+        <MetricCard
+          label="Total Images"
+          value={totalImages != null ? totalImages.toLocaleString() : '—'}
+          sub={totalImages != null ? 'Across all domains' : 'Run Week 1 audit'}
+        />
+        <MetricCard
+          label="SSL Methods"
+          value="2"
+          sub={`SimCLR${data.checkpoints.simclr ? ' ✓' : ''} · DINO${data.checkpoints.dino ? ' ✓' : ''}`}
+        />
+      </div>
 
-            {/* Week 1 + Week 2/3 Side by Side */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <SectionCard title="Week 1: Dataset Audit" actions={<StatusBadge available={!!data.week1DatasetSummary} />}>
-                    <JsonDisplay data={data.week1DatasetSummary} />
-                </SectionCard>
+      <SectionCard
+        id="dataset"
+        title="Dataset Audit"
+        description="Image counts per domain"
+        actions={<AvailableBadge available={!!data.week1DatasetSummary} />}
+      >
+        {data.week1DatasetSummary ? (
+          <DatasetTable summary={data.week1DatasetSummary} />
+        ) : (
+          <EmptyState command="python scripts/week1_data_audit.py" />
+        )}
+      </SectionCard>
 
-                <SectionCard title="Week 2/3: Embedding Status" actions={<StatusBadge available={!!data.images.umapDomain} />}>
-                    {data.images.umapDomain ? (
-                        <div className="flex flex-col h-full justify-between">
-                            <div className="grid grid-cols-2 gap-4 mb-4">
-                                <Metric label="Embeddings" value="Generated" />
-                                <Metric label="UMAP" value="Available" />
-                            </div>
-                            <p className="text-sm text-[var(--muted-text)] leading-relaxed">
-                                Embeddings generated across all four domains. View the UMAP visualization below.
-                            </p>
-                        </div>
-                    ) : (
-                        <Placeholder text="Run training and evaluation scripts to generate embeddings." />
-                    )}
-                </SectionCard>
+      {/* ── UMAP ─────────────────────────────────────────────────────────── */}
+      <SectionCard
+        id="embeddings"
+        title="Embedding Projection"
+        description="UMAP visualization of learned representations across domains"
+        actions={<AvailableBadge available={!!data.images.umapDomain} />}
+      >
+        <ImagePanel
+          src={data.images.umapDomain}
+          alt="UMAP domain projection"
+          command="python scripts/evaluate_embeddings.py"
+        />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', marginTop: '12px' }}>
+          {[
+            { key: 'stl10', label: 'STL10', color: '#440154' },
+            { key: 'eurosat', label: 'EuroSAT', color: '#31688e' },
+            { key: 'nih', label: 'NIH Chest X-ray', color: '#35b779' },
+            { key: 'mvtec', label: 'MVTec AD', color: '#fde725', textColor: '#1f2937' },
+          ].map((item) => (
+            <div key={item.key} style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <span
+                style={{
+                  width: 10,
+                  height: 10,
+                  borderRadius: '50%',
+                  display: 'inline-block',
+                  background: item.color,
+                  border: '1px solid #d4d4d8',
+                }}
+              />
+              <span style={{ fontSize: '0.75rem', color: item.textColor ?? '#52525b' }}>{item.label}</span>
             </div>
-
-            {/* UMAP */}
-            <SectionCard title="UMAP Domain Visualization" actions={<StatusBadge available={!!data.images.umapDomain} />}>
-                <ImageDisplay src={data.images.umapDomain} alt="UMAP Visualization" />
-            </SectionCard>
-
-            {/* Week 4 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <SectionCard title="Week 4: Cross-Domain Transfer" actions={<StatusBadge available={!!data.week4CrossDomainTransfer} />}>
-                    <JsonDisplay data={data.week4CrossDomainTransfer} />
-                    <ImageDisplay src={data.images.crossDomainTransferPlot} alt="Cross-Domain Transfer Matrix" />
-                </SectionCard>
-
-                <SectionCard title="Week 4: Invariance Diagnostics" actions={<StatusBadge available={!!data.week4InvarianceDiagnostics} />}>
-                    <JsonDisplay data={data.week4InvarianceDiagnostics} />
-                </SectionCard>
-            </div>
-
-            {/* Week 5 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <SectionCard title="Week 5: Ablation Results" actions={<StatusBadge available={!!data.week5AblationPlanResults} />}>
-                    <JsonDisplay data={data.week5AblationPlanResults} />
-                </SectionCard>
-
-                <SectionCard title="Week 5: Embedding Geometry" actions={<StatusBadge available={!!data.week5EmbeddingGeometry} />}>
-                    <JsonDisplay data={data.week5EmbeddingGeometry} />
-                    <ImageDisplay src={data.images.eigenspectrumPlot} alt="Eigenspectrum" />
-                </SectionCard>
-            </div>
-
-            {/* Week 6 */}
-            <SectionCard title="Week 6: Final Report" actions={<StatusBadge available={!!data.report} />}>
-                {data.report ? (
-                    <pre className="low-fi-code whitespace-pre-wrap text-sm" style={{ maxHeight: '600px', overflowY: 'auto' }}>
-                        {data.report.substring(0, 4000)}{data.report.length > 4000 ? '\n\n... [TRUNCATED]' : ''}
-                    </pre>
-                ) : (
-                    <Placeholder text="Run: python scripts/week6_generate_report.py --config configs/base.yaml" />
-                )}
-            </SectionCard>
-
-            {/* Getting Started */}
-            <SectionCard title="Getting Started">
-                <div className="flex flex-col gap-4 text-sm">
-                    <div>
-                        <h3 className="font-semibold text-base mb-2">Prerequisites</h3>
-                        <pre className="low-fi-code text-xs">pip install -r requirements.txt</pre>
-                    </div>
-                    <div>
-                        <h3 className="font-semibold text-base mb-2">Configure Datasets</h3>
-                        <p className="text-[var(--muted-text)] mb-2">
-                            Edit <code className="text-xs bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5">configs/base.yaml</code> and set the paths for all four domains:
-                            STL10, EuroSAT, NIH Chest X-ray, and MVTec AD.
-                        </p>
-                    </div>
-                    <div>
-                        <h3 className="font-semibold text-base mb-2">Run the Full Pipeline</h3>
-                        <pre className="low-fi-code text-xs leading-relaxed">
-                            {`# Week 1 - Dataset Audit
-python scripts/week1_data_audit.py --config configs/base.yaml
-
-# Week 2 - SimCLR Pre-training + Linear Probe
-python scripts/week2_train_simclr.py --config configs/base.yaml
-python scripts/week2_linear_probe.py --config configs/base.yaml \\
-  --checkpoint artifacts/checkpoints/week2_simclr_encoder.pt
-
-# Week 3 - DINO Training + Embedding Evaluation
-python scripts/week3_train_dino.py --config configs/base.yaml
-python scripts/evaluate_embeddings.py --config configs/base.yaml \\
-  --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt
-
-# Week 4 - Cross-Domain Transfer + Invariance
-python scripts/week4_cross_domain_transfer.py --config configs/base.yaml \\
-  --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt
-python scripts/week4_invariance_diagnostics.py --config configs/base.yaml \\
-  --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt
-
-# Week 5 - Ablation + Geometry
-python scripts/week5_ablation_runner.py --config configs/base.yaml
-python scripts/week5_embedding_geometry.py --config configs/base.yaml \\
-  --checkpoint artifacts/checkpoints/week3_dino_student_encoder.pt
-
-# Week 6 - Final Report
-python scripts/week6_generate_report.py --config configs/base.yaml`}
-                        </pre>
-                    </div>
-                </div>
-            </SectionCard>
-
+          ))}
         </div>
-    );
+      </SectionCard>
+
+      {/* ── Transfer Matrix ──────────────────────────────────────────────── */}
+      <SectionCard
+        id="transfer"
+        title="Cross-Domain Transfer Matrix"
+        description="Linear probe accuracy when training on source domain and evaluating on target"
+        actions={<AvailableBadge available={!!data.week4CrossDomainTransfer} />}
+      >
+        <TransferMatrix data={data.week4CrossDomainTransfer} />
+      </SectionCard>
+
+      {/* ── Transfer Learning Playground ────────────────────────────────── */}
+      <SectionCard
+        id="playground"
+        title="Transfer Learning Playground"
+        description="Upload images to get instant multi-domain scores"
+      >
+        <TransferPlayground />
+      </SectionCard>
+
+    </div>
+  );
 }

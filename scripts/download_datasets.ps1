@@ -1,5 +1,17 @@
 $ErrorActionPreference = 'Stop'
 
+function Invoke-KaggleDownload {
+    param(
+        [Parameter(Mandatory = $true)][string]$Dataset,
+        [Parameter(Mandatory = $true)][string]$OutputDir
+    )
+
+    & .venv/Scripts/kaggle.exe datasets download -d $Dataset -p $OutputDir --unzip
+    if ($LASTEXITCODE -ne 0) {
+        throw "Kaggle download failed for dataset: $Dataset"
+    }
+}
+
 Write-Host 'Installing Kaggle API client in project venv...'
 & .venv/Scripts/python.exe -m pip install kaggle
 
@@ -28,15 +40,15 @@ New-Item -ItemType Directory -Force -Path 'data/raw/nih-chest-xrays' | Out-Null
 New-Item -ItemType Directory -Force -Path 'data/raw/mvtec-ad' | Out-Null
 
 Write-Host 'Downloading STL10...'
-& .venv/Scripts/python.exe -m kaggle datasets download -d jessicali9530/stl10 -p data/raw/stl10 --unzip
+Invoke-KaggleDownload -Dataset 'jessicali9530/stl10' -OutputDir 'data/raw/stl10'
 
 Write-Host 'Downloading EuroSAT...'
-& .venv/Scripts/python.exe -m kaggle datasets download -d apollo2506/eurosat-dataset -p data/raw/eurosat --unzip
+Invoke-KaggleDownload -Dataset 'apollo2506/eurosat-dataset' -OutputDir 'data/raw/eurosat'
 
 Write-Host 'Downloading NIH Chest X-rays...'
-& .venv/Scripts/python.exe -m kaggle datasets download -d nih-chest-xrays/data -p data/raw/nih-chest-xrays --unzip
+Invoke-KaggleDownload -Dataset 'nih-chest-xrays/data' -OutputDir 'data/raw/nih-chest-xrays'
 
 Write-Host 'Downloading MVTec AD...'
-& .venv/Scripts/python.exe -m kaggle datasets download -d ipythonx/mvtec-ad -p data/raw/mvtec-ad --unzip
+Invoke-KaggleDownload -Dataset 'ipythonx/mvtec-ad' -OutputDir 'data/raw/mvtec-ad'
 
 Write-Host 'Dataset download complete.'
